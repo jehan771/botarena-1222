@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — replayable duel arena for autonomous bots</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0b1020; color: #eef2ff; font-family: "Segoe UI", Arial, Helvetica, sans-serif; }
+  header { display: flex; align-items: center; gap: 18px; padding: 10px 22px; background: #111936;
+           border-bottom: 3px solid #ffb020; }
+  header h1 { font-size: 34px; letter-spacing: 1px; }
+  header h1 .arena-word { color: #ffb020; }
+  header .tagline { font-size: 15px; color: #aab6dd; }
+  nav { margin-left: auto; display: flex; gap: 8px; }
+  nav button { font-size: 18px; font-weight: 700; padding: 9px 16px; border-radius: 10px;
+               border: 2px solid #33437c; background: #18224a; color: #cfd9ff; cursor: pointer; }
+  nav button.active { background: #ffb020; color: #141414; border-color: #ffb020; }
+  main { padding: 14px 22px; max-width: 1280px; margin: 0 auto; }
+  .seed-hash-banner { display: flex; gap: 28px; align-items: baseline; flex-wrap: wrap;
+    background: #18224a; border: 2px solid #33437c; border-radius: 14px; padding: 8px 20px; margin-bottom: 12px; }
+  .seed-hash-banner .label { font-size: 17px; color: #aab6dd; font-weight: 700; letter-spacing: 2px; }
+  .seed-hash-banner .big-value { font-family: Consolas, "Courier New", monospace; font-size: 46px;
+    font-weight: 800; color: #ffd76a; line-height: 1.05; }
+  .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; font-size: 18px; }
+  .controls select, .controls input { font-size: 18px; padding: 7px 10px; border-radius: 8px;
+    border: 2px solid #33437c; background: #0f1734; color: #eef2ff; }
+  .controls input[type="text"] { width: 130px; font-family: Consolas, monospace; }
+  .controls button, .big-button { font-size: 18px; font-weight: 700; padding: 8px 16px; border-radius: 10px;
+    border: 2px solid #ffb020; background: #ffb020; color: #141414; cursor: pointer; }
+  .controls button.ghost { background: #18224a; color: #cfd9ff; border-color: #33437c; }
+  .duel-grid { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 14px; }
+  .bot-card, .order-card, .panel { background: #141d42; border: 2px solid #2b3a78; border-radius: 16px; padding: 14px 18px; }
+  .bot-card.winner { border-color: #2ee6a8; box-shadow: 0 0 0 3px rgba(46,230,168,.35); }
+  .bot-name { font-size: 32px; font-weight: 800; }
+  .seat-tag { font-size: 16px; font-weight: 800; letter-spacing: 2px; color: #aab6dd; }
+  .bot-bid { font-size: 58px; font-weight: 800; font-family: Consolas, monospace; line-height: 1.1; }
+  .bot-bid.invalid { color: #ff6b6b; } .bot-bid.pass { color: #8d99c4; }
+  .score-line { font-size: 24px; font-weight: 700; }
+  .capacity-bar { height: 20px; background: #0b1020; border-radius: 10px; overflow: hidden; margin: 8px 0 4px; }
+  .capacity-fill { height: 100%; background: linear-gradient(90deg, #4db2ff, #2ee6a8); }
+  .capacity-text { font-size: 18px; color: #cfd9ff; }
+  .order-card { text-align: center; }
+  .order-title { font-size: 26px; font-weight: 800; }
+  .order-facts { font-size: 23px; line-height: 1.45; margin-top: 6px; }
+  .order-facts b { color: #ffd76a; font-size: 30px; }
+  .outcome-line { margin-top: 10px; font-size: 21px; font-weight: 700; color: #2ee6a8; min-height: 52px; }
+  .order-strip { display: flex; gap: 3px; margin-top: 12px; flex-wrap: wrap; }
+  .order-dot { width: 34px; height: 30px; border-radius: 6px; background: #1c2857; color: #8d99c4;
+    font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .order-dot.won-first { background: #ffb020; color: #141414; }
+  .order-dot.won-second { background: #4db2ff; color: #0b1020; }
+  .order-dot.current { outline: 3px solid #fff; }
+  .why-panel { margin-top: 12px; font-size: 21px; line-height: 1.5; }
+  .why-panel .why-title { font-size: 24px; font-weight: 800; color: #ffd76a; }
+  table.big-table { width: 100%; border-collapse: collapse; font-size: 24px; }
+  table.big-table th { text-align: left; color: #aab6dd; font-size: 19px; letter-spacing: 1px;
+    padding: 8px 12px; border-bottom: 3px solid #33437c; }
+  table.big-table td { padding: 9px 12px; border-bottom: 1px solid #26336b; font-weight: 600; }
+  table.big-table tr.leader td { background: rgba(255,176,32,.16); }
+  .screen-title { font-size: 34px; font-weight: 800; margin-bottom: 4px; }
+  .screen-sub { font-size: 19px; color: #aab6dd; margin-bottom: 12px; }
+  .delta-good { color: #2ee6a8; font-weight: 800; } .delta-bad { color: #ff6b6b; font-weight: 800; }
+  textarea { width: 100%; min-height: 110px; font-family: Consolas, monospace; font-size: 13px;
+    background: #0f1734; color: #cfd9ff; border: 2px solid #33437c; border-radius: 10px; padding: 10px; }
+  pre.code-block { background: #0f1734; border: 2px solid #33437c; border-radius: 12px; padding: 14px 18px;
+    font-family: Consolas, monospace; font-size: 17px; line-height: 1.45; overflow-x: auto; color: #b9f6d8; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .dev-strip { margin-top: 12px; display: flex; gap: 14px; align-items: center; background: #101736;
+    border: 2px dashed #33437c; border-radius: 14px; padding: 10px 18px; font-size: 18px; }
+  .dev-strip code { font-family: Consolas, monospace; color: #b9f6d8; font-size: 16px; }
+  .rules-strip { margin-top: 12px; font-size: 17px; color: #aab6dd; line-height: 1.45; }
+  .rules-strip b { color: #ffd76a; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bot<span class="arena-word">Arena</span></h1>
+  <div class="tagline">sealed-bid delivery duels · deterministic · replayable</div>
+  <nav id="screen-nav">
+    <button data-screen="arena">Arena</button>
+    <button data-screen="replay">Replay</button>
+    <button data-screen="leaderboard">Leaderboard</button>
+    <button data-screen="compare">Compare</button>
+    <button data-screen="developer">Developer</button>
+  </nav>
+</header>
+<main id="app-root"></main>
+<script src="src/duel-engine.js"></script>
+<script src="src/builtin-bots.js"></script>
+<script src="src/arena-screens.js"></script>
+</body>
+</html>
